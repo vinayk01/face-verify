@@ -1,0 +1,2 @@
+{"timestamp": "2026-12-05T13:07:45.236435+00:00", "event": "INCIDENT", "component": "Frontend", "previous_status": "HEALTHY", "current_status": "CRITICAL"}
+{"timestamp": "2026-12-05T13:08:45.237009+00:00", "event": "RECOVERY", "component": "Frontend", "previous_status": "CRITICAL", "current_status": "HEALTHY"}

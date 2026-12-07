@@ -1,0 +1,15 @@
+:root { --ink:#16324f; --line:#d5e3f1; --soft:#e6f2fc; --bad:#b3261e; --ok:#1b7a3d; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, sans-serif; color:var(--ink); background:#fff; }
+main { max-width: 440px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.4rem; margin: 0 0 16px; }
+.card { background: var(--soft); border:1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+input[type=email], input[type=password] { width:100%; padding:10px; margin:4px 0 10px; border:1px solid var(--line); border-radius:8px; font-size:1rem; }
+button { padding:10px 14px; border-radius:8px; border:1px solid var(--ink); background:var(--ink); color:#fff; font-size:1rem; cursor:pointer; margin-right:8px; }
+button.ghost { background:transparent; color:var(--ink); }
+button:disabled { opacity:.5; cursor:not-allowed; }
+button:focus-visible, input:focus-visible { outline:3px solid #4a90d9; outline-offset:2px; }
+video { width:100%; border-radius:12px; background:#000; transform: scaleX(-1); }
+.msg { margin-top:12px; font-weight:600; }
+.msg.bad { color:var(--bad); } .msg.ok { color:var(--ok); }
+.consent { display:flex; gap:8px; align-items:flex-start; font-size:.9rem; margin:12px 0; }

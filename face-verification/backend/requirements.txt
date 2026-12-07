@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+psycopg2-binary
+python-multipart
+pyjwt
+cryptography
+pydantic-settings
+email-validator
+numpy
+opencv-python-headless
+onnxruntime
+insightface
