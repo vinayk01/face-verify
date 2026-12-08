@@ -209,3 +209,229 @@ main.login-page {
   .login-intro { margin-bottom: 32px; }
 }
 
+
+/* Face login panel */
+.login-hero .hero-message,
+.login-hero .face-illustration,
+.login-hero .feature-grid {
+  display: none;
+}
+
+.login-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 35px;
+  padding-bottom: 35px;
+}
+
+.hero-content {
+  width: 100%;
+  max-width: 520px;
+}
+
+.face-login-content {
+  position: relative;
+  z-index: 2;
+  margin-top: 38px;
+}
+
+.face-login-content h1 {
+  margin: 0 0 10px;
+  color: #fff;
+  font-size: 32px;
+  font-weight: 750;
+}
+
+.face-login-description {
+  margin: 0 0 24px;
+  color: #bdcce5;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.face-login-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.face-email-input {
+  width: 100%;
+  height: 48px;
+  margin-bottom: 18px;
+  padding: 0 14px;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 10px;
+  outline: none;
+  color: #172b49;
+  background: #fff;
+  font-size: 14px;
+}
+
+.face-email-input:focus {
+  border-color: #63c8ff;
+  box-shadow: 0 0 0 3px rgba(99,200,255,.18);
+}
+
+.camera-box {
+  position: relative;
+  width: 100%;
+  height: 255px;
+  overflow: hidden;
+  border: 2px solid rgba(105,190,255,.65);
+  border-radius: 15px;
+  background: #030d20;
+}
+
+.face-camera {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.camera-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #aebed8;
+  font-size: 13px;
+}
+
+.camera-placeholder strong {
+  color: #fff;
+  font-size: 15px;
+}
+
+.camera-symbol {
+  color: #5dcaff;
+  font-size: 48px;
+}
+
+.camera-status {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 20px;
+  color: #fff;
+  background: rgba(0,0,0,.65);
+  font-size: 12px;
+}
+
+.camera-status span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #35e28a;
+}
+
+.camera-instructions {
+  margin: 12px 0 16px;
+  color: #bdcce5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.face-login-error {
+  margin: 0 0 13px;
+  padding: 11px 12px;
+  border: 1px solid rgba(255,150,150,.5);
+  border-radius: 9px;
+  color: #ffe1df;
+  background: rgba(150,25,35,.25);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.camera-button,
+.face-verify-button,
+.camera-stop-button {
+  width: 100%;
+  min-height: 46px;
+  margin: 0 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.camera-button {
+  border: 1px solid #5caeff;
+  color: #fff;
+  background: rgba(55,115,220,.22);
+}
+
+.camera-button:hover {
+  background: rgba(55,115,220,.4);
+}
+
+.face-verify-button {
+  border: 1px solid #36bde7;
+  color: #06213e;
+  background: #55c9ed;
+}
+
+.face-verify-button:hover {
+  background: #7bd9f5;
+}
+
+.camera-stop-button {
+  min-height: 38px;
+  border: 1px solid rgba(255,255,255,.2);
+  color: #d7e4f5;
+  background: transparent;
+}
+
+.camera-button:disabled,
+.face-verify-button:disabled,
+.camera-stop-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.face-login-footnote {
+  margin: 12px 0 0;
+  color: #a9bddb;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Keep both login methods available on small screens */
+@media (max-width: 760px) {
+  main.login-page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .login-hero {
+    display: block;
+    min-height: auto;
+    padding: 30px 22px;
+  }
+
+  .login-panel {
+    min-height: auto;
+    padding: 38px 23px;
+  }
+
+  .face-login-content {
+    margin-top: 28px;
+  }
+
+  .camera-box {
+    height: 230px;
+  }
+}

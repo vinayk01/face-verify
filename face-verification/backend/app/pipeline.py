@@ -100,3 +100,52 @@ def process(neutral_bytes: bytes, turned_bytes: bytes, action: str) -> np.ndarra
     check_quality(img2, f2)
     check_liveness(f1, f2, action)
     return f1.normed_embedding.astype(np.float32)
+
+
+# 5) single-image face login ----------------------------------------------
+def process_login(image_bytes: bytes, enrolled_embedding: np.ndarray) -> np.ndarray:
+    """Find a suitable face matching the enrolled identity in a camera frame."""
+    img = decode(image_bytes)
+    faces = _get_app().get(img)
+
+    if not faces:
+        raise PipelineError("no_face")
+
+    height, width = img.shape[:2]
+    matching_face = None
+    best_similarity = -1.0
+    suitable_faces = 0
+
+    for face in faces:
+        try:
+            x1, y1, x2, y2 = [int(v) for v in face.bbox]
+
+            # Ignore faces that are cut off by the image boundary.
+            if x1 <= 2 or y1 <= 2 or x2 >= width - 2 or y2 >= height - 2:
+                continue
+
+            check_quality(img, face)
+
+            # Ignore side-facing faces.
+            if abs(_nose_offset(face)) > settings.max_neutral_yaw:
+                continue
+
+            suitable_faces += 1
+            embedding = face.normed_embedding.astype(np.float32)
+            similarity = cosine(embedding, enrolled_embedding)
+
+            if similarity > best_similarity:
+                best_similarity = similarity
+                matching_face = embedding
+
+        except PipelineError:
+            # Ignore unsuitable faces and evaluate the remaining faces.
+            continue
+
+    if suitable_faces == 0:
+        raise PipelineError("no_suitable_face")
+
+    if matching_face is None or best_similarity < settings.match_threshold:
+        raise PipelineError("face_login_failed")
+
+    return matching_face

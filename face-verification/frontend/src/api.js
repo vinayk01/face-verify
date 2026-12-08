@@ -8,9 +8,9 @@ export const session = {
   clear() { sessionStorage.clear(); },
 };
 
-export async function api(path, { method = "GET", json, form, faceToken } = {}) {
+export async function api(path, { method = "GET", json, form, faceToken, skipAuth = false } = {}) {
   const headers = {};
-  if (session.token) headers.Authorization = `Bearer ${session.token}`;
+  if (!skipAuth && session.token) headers.Authorization = `Bearer ${session.token}`;
   if (faceToken) headers["X-Face-Token"] = faceToken;
   if (json) headers["Content-Type"] = "application/json";
   const res = await fetch(API + path, { method, headers, body: json ? JSON.stringify(json) : form });

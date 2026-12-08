@@ -22,6 +22,25 @@ FALLBACK = "password_login"
 app = FastAPI(title="Face verification")
 
 
+# Minimum interval between automatic face-login scans.
+_face_login_last_request = {}
+FACE_LOGIN_COOLDOWN_SECONDS = 2.0
+
+
+def face_login_rate_limited(request: Request, email: str) -> bool:
+    now_ts = __import__("time").monotonic()
+    ip = request.client.host if request.client else "unknown"
+    key = (ip, email.strip().lower())
+    previous = _face_login_last_request.get(key, 0.0)
+
+    if now_ts - previous < FACE_LOGIN_COOLDOWN_SECONDS:
+        return True
+
+    _face_login_last_request[key] = now_ts
+    return False
+
+
+
 @app.on_event("startup")
 def startup():
     Base.metadata.create_all(engine)  # use Alembic migrations in production
@@ -132,6 +151,67 @@ def recent_failures(db: Session, user_id: int) -> int:
             AuditEvent.user_id == user_id, AuditEvent.event == "verify",
             AuditEvent.outcome == "failure", AuditEvent.created_at > since)
     ) or 0
+
+
+def recent_face_login_failures(db: Session, user_id: int) -> int:
+    since = datetime.now(timezone.utc) - timedelta(minutes=settings.lockout_minutes)
+    return db.scalar(
+        select(func.count()).select_from(AuditEvent).where(
+            AuditEvent.user_id == user_id,
+            AuditEvent.event == "face_login",
+            AuditEvent.outcome == "failure",
+            AuditEvent.created_at > since
+        )
+    ) or 0
+
+
+@app.post("/auth/face/login")
+def face_login(
+    request: Request,
+    email: str = Form(...),
+    image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    if face_login_rate_limited(request, email):
+        return fail("scan_too_soon", 429)
+
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+
+    # Same response for unknown and non-enrolled accounts.
+    if not user or user.face_template is None:
+        audit(db, request, user.id if user else None,
+              "face_login", "failure", "authentication_failed")
+        return fail("face_login_failed", 401)
+
+    if recent_face_login_failures(db, user.id) >= settings.max_failed_attempts:
+        audit(db, request, user.id, "face_login", "failure", "locked_out")
+        return fail("locked_out", 429)
+
+    try:
+        enrolled_embedding = decrypt_template(user.face_template)
+        pipeline.process_login(image.file.read(), enrolled_embedding)
+
+    except pipeline.PipelineError as e:
+        # Temporary camera conditions should not count as failed login attempts.
+        if e.code in {"no_face", "no_suitable_face", "face_too_small",
+                      "blurry", "bad_lighting", "low_confidence",
+                      "face_not_frontal"}:
+            return fail(e.code)
+
+        # A non-matching live frame is not a completed login attempt.
+        # Do not count every automatic scan frame toward account lockout.
+        if e.code != "face_login_failed":
+            audit(db, request, user.id, "face_login", "failure", e.code)
+
+        return fail(e.code, 401 if e.code == "face_login_failed" else 400)
+
+    audit(db, request, user.id, "face_login", "success")
+
+    return {
+        "ok": True,
+        "token": make_token(user.id, "session", 3600),
+        "verified_token": make_token(user.id, "face_verified", 300),
+    }
 
 
 @app.post("/face/verify")
