@@ -160,12 +160,18 @@ export default function Dashboard() {
 
                 <form className="dash-question-form" onSubmit={askAssistant}>
                   <span className="question-icon">✧</span>
-                  <input
+                  <textarea
                     ref={questionRef}
-                    type="text"
                     placeholder="Type your question here..."
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter sends, Shift+Enter adds a new line
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }}
                     maxLength={500}
                     required
                   />
@@ -339,4 +345,5 @@ function Activity({ history, setActive }) {
     </section>
   );
 }
+
 
