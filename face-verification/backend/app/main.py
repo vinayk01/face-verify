@@ -653,7 +653,7 @@ def ask_assistant(
             ChatMessage.conversation_id == conversation.id
         )
         .order_by(ChatMessage.id.desc())
-        .limit(20)
+        .limit(10)
     ).all()
 
     previous_messages.reverse()
@@ -678,6 +678,8 @@ def ask_assistant(
         "model": OLLAMA_MODEL,
         "messages": ollama_messages,
         "stream": False,
+        "keep_alive": "30m",
+        "options": {"num_predict": 300, "num_ctx": 2048},
     }).encode()
 
     ollama_request = urllib.request.Request(
