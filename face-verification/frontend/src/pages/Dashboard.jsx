@@ -14,6 +14,11 @@ export default function Dashboard() {
   const [asking, setAsking] = useState(false);
   const [active, setActive] = useState("Dashboard");
   const [history, setHistory] = useState([]);
+  // Keeps all questions in the same chat so the assistant can remember them
+  const [conversationId, setConversationId] = useState(() => {
+    const saved = sessionStorage.getItem("conversationId");
+    return saved ? Number(saved) : null;
+  });
 
   useEffect(() => {
     api("/secure/hello", { faceToken: session.faceToken })
@@ -42,8 +47,16 @@ export default function Dashboard() {
     try {
       const result = await api("/assistant/ask", {
         method: "POST",
-        json: { question: submittedQuestion },
+        json: {
+          question: submittedQuestion,
+          conversation_id: conversationId,
+        },
       });
+
+      if (result.conversation_id) {
+        setConversationId(result.conversation_id);
+        sessionStorage.setItem("conversationId", String(result.conversation_id));
+      }
 
       setAnswer(result.answer || "No answer received.");
 
@@ -68,7 +81,17 @@ export default function Dashboard() {
     }
   }
 
+  function newChat() {
+    setConversationId(null);
+    sessionStorage.removeItem("conversationId");
+    setAnswer("");
+    setError("");
+    setQuestion("");
+    questionRef.current?.focus();
+  }
+
   function logout() {
+    sessionStorage.removeItem("conversationId");
     session.clear();
     nav("/");
   }
@@ -182,6 +205,18 @@ export default function Dashboard() {
 
                 <div className="hero-hint">
                   ✨ Your AI assistant is ready to help
+                  {conversationId && (
+                    <>
+                      {" · "}
+                      <button
+                        type="button"
+                        className="new-chat-link"
+                        onClick={newChat}
+                      >
+                        Start new chat
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </section>
