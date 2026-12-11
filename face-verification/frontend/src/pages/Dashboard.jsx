@@ -14,6 +14,7 @@ export default function Dashboard() {
   const [asking, setAsking] = useState(false);
   const [active, setActive] = useState("Dashboard");
   const [history, setHistory] = useState([]);
+  const [conversations, setConversations] = useState([]);
   // Keeps all questions in the same chat so the assistant can remember them
   const [conversationId, setConversationId] = useState(() => {
     const saved = sessionStorage.getItem("conversationId");
@@ -28,6 +29,17 @@ export default function Dashboard() {
         nav("/scan");
       });
   }, [nav]);
+
+  // Load the user's saved chats from the database and reopen the latest one
+  useEffect(() => {
+    (async () => {
+      const list = await loadConversations();
+      const saved = sessionStorage.getItem("conversationId");
+      const target = saved ? Number(saved) : list[0]?.id;
+      if (target) openConversation(target);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const welcome = data?.message || "Welcome";
   const email = welcome.replace(/^Welcome,?\s*/i, "").trim();
@@ -74,6 +86,7 @@ export default function Dashboard() {
 
       setQuestion("");
       setActive("Dashboard");
+      loadConversations();
     } catch (err) {
       setError(err.message || "Could not get an answer.");
     } finally {
@@ -81,9 +94,57 @@ export default function Dashboard() {
     }
   }
 
+  async function loadConversations() {
+    try {
+      const result = await api("/assistant/conversations");
+      const list = result.conversations || [];
+      setConversations(list);
+      return list;
+    } catch {
+      return [];
+    }
+  }
+
+  async function openConversation(id) {
+    setError("");
+    try {
+      const result = await api(`/assistant/conversations/${id}`);
+      const pairs = [];
+      let pending = null;
+
+      for (const message of result.messages || []) {
+        if (message.role === "user") {
+          pending = message;
+        } else if (message.role === "assistant" && pending) {
+          pairs.push({
+            question: pending.content,
+            answer: message.content,
+            time: new Date(message.created_at).toLocaleString([], {
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          });
+          pending = null;
+        }
+      }
+
+      pairs.reverse(); // newest first
+      setHistory(pairs);
+      setAnswer(pairs[0]?.answer || "");
+      setConversationId(id);
+      sessionStorage.setItem("conversationId", String(id));
+    } catch (err) {
+      sessionStorage.removeItem("conversationId");
+      setConversationId(null);
+    }
+  }
+
   function newChat() {
     setConversationId(null);
     sessionStorage.removeItem("conversationId");
+    setHistory([]);
     setAnswer("");
     setError("");
     setQuestion("");
@@ -115,6 +176,7 @@ export default function Dashboard() {
           {[
             ["⌂", "Dashboard"],
             ["▤", "Chat History"],
+	    ["◉", "Database Monitoring"],
             ["⚙", "Settings"],
             ["ⓘ", "About"],
           ].map(([icon, label]) => (
@@ -288,9 +350,21 @@ export default function Dashboard() {
 
         {active === "Chat History" && (
           <section className="dash-content-card">
-            <h2>Recent Conversations</h2>
-            <p className="content-subtitle">Your questions in this session.</p>
-            {history.length === 0 ? (
+            <h2>Chat History</h2>
+            <p className="content-subtitle">
+              Your saved conversations. Open one to continue it.
+            </p>
+
+            <div className="conv-toolbar">
+              <button
+                type="button"
+                onClick={() => { newChat(); setActive("Dashboard"); }}
+              >
+                + New chat
+              </button>
+            </div>
+
+            {conversations.length === 0 ? (
               <div className="dash-empty">
                 <span>▤</span>
                 <h3>No conversations yet</h3>
@@ -298,14 +372,73 @@ export default function Dashboard() {
                 <button onClick={openAssistant}>Ask a Question</button>
               </div>
             ) : (
-              history.map((item, index) => (
-                <div className="history-entry" key={index}>
-                  <small>{item.time}</small>
-                  <strong>{item.question}</strong>
-                  <p>{item.answer}</p>
-                </div>
-              ))
+              <div className="conv-list">
+                {conversations.map((chat) => (
+                  <button
+                    type="button"
+                    key={chat.id}
+                    className={`conv-item ${chat.id === conversationId ? "active" : ""}`}
+                    onClick={() => openConversation(chat.id)}
+                  >
+                    <strong>{chat.title || "Untitled chat"}</strong>
+                    <small>
+                      {new Date(chat.updated_at).toLocaleString([], {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </small>
+                  </button>
+                ))}
+              </div>
             )}
+
+            {history.length > 0 && (
+              <>
+                <h3 className="conv-heading">Messages in the open chat</h3>
+                {history.map((item, index) => (
+                  <div className="history-entry" key={index}>
+                    <small>{item.time}</small>
+                    <strong>{item.question}</strong>
+                    <p>{item.answer}</p>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
+        )}
+
+        {active === "Database Monitoring" && (
+          <section className="dash-content-card">
+            <h2>Database Monitoring</h2>
+            <p className="content-subtitle">
+              Monitor PostgreSQL container logs and review AI-powered analysis.
+            </p>
+
+            <div className="settings-row">
+              <span>Database</span>
+              <strong>PostgreSQL</strong>
+            </div>
+
+            <div className="settings-row">
+              <span>Container</span>
+              <strong>face-verification-db-1</strong>
+            </div>
+
+            <div className="settings-row">
+              <span>AI Analysis</span>
+              <strong>Ollama · Llama 3.2:1B</strong>
+            </div>
+
+            <div className="dash-empty">
+              <span>◉</span>
+              <h3>Monitoring is not connected yet</h3>
+              <p>
+                Connect the PostgreSQL log collector to start analyzing
+                database activity and errors.
+              </p>
+            </div>
           </section>
         )}
 

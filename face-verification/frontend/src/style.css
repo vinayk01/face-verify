@@ -1301,3 +1301,20 @@ main.login-page {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.conv-toolbar { margin: 4px 0 14px; }
+.conv-toolbar button {
+  padding: 9px 16px; border: 0; border-radius: 9px;
+  color: #fff; background: #155bd8; font-weight: 700; cursor: pointer;
+}
+.conv-list { display: grid; gap: 8px; margin-bottom: 22px; }
+.conv-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  width: 100%; padding: 12px 14px; text-align: left; cursor: pointer;
+  border: 1px solid #d6e3f8; border-radius: 10px; background: #fff; color: #203653;
+}
+.conv-item:hover { background: #f1f6ff; }
+.conv-item.active { border-color: #155bd8; background: #e8f0ff; }
+.conv-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-item small { flex: none; color: #6b82a3; }
+.conv-heading { margin: 8px 0 10px; color: #203653; font-size: 15px; }
