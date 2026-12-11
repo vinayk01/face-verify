@@ -10,7 +10,7 @@ import requests
 # Configuration
 # ----------------------------
 OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL = "llama3.2:1b"
+MODEL = "llama3.2:3b"
 
 FRONTEND_CONTAINER = "face-verification-frontend-1"
 BACKEND_CONTAINER = "face-verification-backend-1"
