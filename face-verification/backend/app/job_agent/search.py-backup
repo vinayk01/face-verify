@@ -1,0 +1,494 @@
+import asyncio
+import re
+from datetime import datetime, timezone
+
+import feedparser
+import httpx
+
+
+# --------------------------------------------------
+# JOB SOURCES
+# --------------------------------------------------
+
+REMOTE_OK_API = "https://remoteok.com/api"
+
+HIMALAYAS_API = "https://himalayas.app/jobs/api/search"
+
+WE_WORK_REMOTELY_RSS = (
+    "https://weworkremotely.com/remote-jobs.rss"
+)
+
+ARBEITNOW_API = (
+    "https://www.arbeitnow.com/api/job-board-api"
+)
+
+
+# --------------------------------------------------
+# DEVOPS JOB MATCHING
+# --------------------------------------------------
+
+DIRECT_DEVOPS_ROLE_TERMS = [
+    "devops",
+    "site reliability engineer",
+    "site reliability",
+    "sre engineer",
+    "devsecops",
+    "cloud operations engineer",
+    "release engineer",
+    "build and release engineer",
+]
+
+INFRASTRUCTURE_ROLE_TERMS = [
+    "cloud engineer",
+    "cloud infrastructure",
+    "platform engineer",
+    "infrastructure engineer",
+    "production engineer",
+]
+
+DEVOPS_SKILL_TERMS = [
+    "aws",
+    "terraform",
+    "kubernetes",
+    "docker",
+    "jenkins",
+    "gitlab ci",
+    "github actions",
+    "ansible",
+    "eks",
+    "ecs",
+    "helm",
+    "prometheus",
+    "grafana",
+    "ci/cd",
+    "cloudformation",
+    "azure",
+    "gcp",
+    "linux",
+    "argocd",
+    "istio",
+]
+
+
+def contains_term(text, term):
+    """
+    Match complete words or phrases to reduce false positives.
+    """
+    pattern = r"(?<![a-z0-9])" + re.escape(term.lower()) + r"(?![a-z0-9])"
+    return re.search(pattern, (text or "").lower()) is not None
+
+
+def is_devops_job(title, tags=None, description=""):
+    """
+    Identify DevOps-related vacancies.
+
+    Direct DevOps/SRE titles are accepted.
+    General infrastructure titles require at least two
+    matching DevOps skills in tags or description.
+    """
+
+    title = (title or "").lower()
+
+    if isinstance(tags, str):
+        tags_text = tags.lower()
+    else:
+        tags_text = " ".join(tags or []).lower()
+
+    description_text = (description or "").lower()
+
+    # Direct DevOps and SRE roles
+    if any(
+        contains_term(title, term)
+        for term in DIRECT_DEVOPS_ROLE_TERMS
+    ):
+        return True
+
+    # Generic infrastructure roles need supporting skills
+    if any(
+        contains_term(title, term)
+        for term in INFRASTRUCTURE_ROLE_TERMS
+    ):
+        combined_text = f"{tags_text} {description_text}"
+
+        matching_skills = [
+            skill for skill in DEVOPS_SKILL_TERMS
+            if contains_term(combined_text, skill)
+        ]
+
+        return len(matching_skills) >= 2
+
+    return False
+
+
+# --------------------------------------------------
+# LOCATION CLASSIFICATION
+# --------------------------------------------------
+
+INDIA_TERMS = [
+    "india",
+    "remote india",
+    "india remote",
+    "anywhere in india",
+]
+
+WORLDWIDE_TERMS = [
+    "worldwide",
+    "global remote",
+    "remote anywhere",
+    "anywhere in the world",
+    "work from anywhere",
+]
+
+RESTRICTED_COUNTRY_TERMS = [
+    "us only",
+    "usa only",
+    "united states only",
+    "canada only",
+    "uk only",
+    "united kingdom only",
+    "germany only",
+    "deutschland",
+    "europe only",
+    "eu only",
+]
+
+
+def classify_location(location):
+    location = (location or "").lower().strip()
+
+    if any(term in location for term in INDIA_TERMS):
+        return "India Remote"
+
+    if any(term in location for term in WORLDWIDE_TERMS):
+        return "Worldwide"
+
+    if any(term in location for term in RESTRICTED_COUNTRY_TERMS):
+        return "Country Restricted"
+
+    return "Needs Location Verification"
+
+
+# --------------------------------------------------
+# NORMALIZE JOB DATA
+# --------------------------------------------------
+
+def normalize_job(
+    title,
+    company,
+    location,
+    url,
+    description="",
+    source="Unknown",
+    published_at=None,
+):
+    return {
+        "title": title or "Unknown",
+        "company": company or "Unknown",
+        "location": location or "Not specified",
+        "remote_category": classify_location(location),
+        "url": url,
+        "description": description or "",
+        "source": source,
+        "published_at": published_at,
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "verification_status": "Unverified",
+        "is_india_eligible": None,
+    }
+
+
+# --------------------------------------------------
+# REMOTE OK SOURCE
+# --------------------------------------------------
+
+async def fetch_remote_ok(client):
+    jobs = []
+
+    response = await client.get(REMOTE_OK_API)
+    response.raise_for_status()
+
+    data = response.json()
+
+    for item in data:
+
+        if not isinstance(item, dict):
+            continue
+
+        title = item.get("position", "")
+        tags = item.get("tags", [])
+        description = item.get("description", "")
+
+        if not is_devops_job(title, tags, description):
+            continue
+
+        job = normalize_job(
+            title=title,
+            company=item.get("company"),
+            location=item.get("location"),
+            url=item.get("url"),
+            description=description,
+            source="Remote OK",
+            published_at=item.get("date"),
+        )
+
+        jobs.append(job)
+
+    return jobs
+
+
+# --------------------------------------------------
+# ARBEITNOW SOURCE
+# --------------------------------------------------
+
+async def fetch_arbeitnow(client):
+    jobs = []
+
+    response = await client.get(ARBEITNOW_API)
+    response.raise_for_status()
+
+    data = response.json()
+
+    for item in data.get("data", []):
+
+        title = item.get("title", "")
+        tags = item.get("tags", [])
+        description = item.get("description", "")
+
+        if not is_devops_job(title, tags, description):
+            continue
+
+        job = normalize_job(
+            title=title,
+            company=item.get("company_name"),
+            location=item.get("location"),
+            url=item.get("url"),
+            description=description,
+            source="Arbeitnow",
+            published_at=item.get("created_at"),
+        )
+
+        jobs.append(job)
+
+    return jobs
+
+
+# --------------------------------------------------
+# WE WORK REMOTELY SOURCE
+# --------------------------------------------------
+
+async def fetch_weworkremotely(client):
+    jobs = []
+
+    response = await client.get(WE_WORK_REMOTELY_RSS)
+    response.raise_for_status()
+
+    feed = feedparser.parse(response.text)
+
+    for item in feed.entries:
+
+        title = item.get("title", "")
+        description = item.get("summary", "")
+
+        if not is_devops_job(title, description=description):
+            continue
+
+        company = (
+            title.split(":")[0]
+            if ":" in title
+            else "Unknown"
+        )
+
+        job = normalize_job(
+            title=title,
+            company=company,
+            location="Remote - Eligibility needs verification",
+            url=item.get("link"),
+            description=description,
+            source="We Work Remotely",
+            published_at=item.get("published"),
+        )
+
+        jobs.append(job)
+
+    return jobs
+
+
+# --------------------------------------------------
+# HIMALAYAS SOURCE
+# --------------------------------------------------
+
+async def fetch_himalayas(client):
+    jobs = []
+
+    params = {
+        "q": "devops",
+        "country": "IN",
+        "sort": "recent",
+        "page": 1,
+    }
+
+    response = await client.get(
+        HIMALAYAS_API,
+        params=params,
+    )
+    response.raise_for_status()
+
+    data = response.json()
+
+    for item in data.get("jobs", []):
+
+        title = item.get("title", "")
+        description = item.get("description", "")
+        tags = item.get("tags", [])
+
+        if not is_devops_job(title, tags, description):
+            continue
+
+        # Check the countries explicitly allowed by Himalayas.
+        restrictions = item.get("locationRestrictions") or []
+
+        if isinstance(restrictions, str):
+            restrictions = [restrictions]
+
+        india_allowed = any(
+            country.strip().lower() == "india"
+            for country in restrictions
+        )
+
+        if india_allowed:
+            location = "India Remote"
+        elif restrictions:
+            location = "Restricted to: " + ", ".join(restrictions)
+        else:
+            location = "Remote - Eligibility needs verification"
+
+        job = normalize_job(
+            title=title,
+            company=item.get("companyName"),
+            location=location,
+            url=item.get("applicationLink") or item.get("guid"),
+            description=description,
+            source="Himalayas",
+            published_at=item.get("pubDate"),
+        )
+
+        # Preserve additional Himalayas information.
+        job["salary_min"] = item.get("minSalary")
+        job["salary_max"] = item.get("maxSalary")
+        job["location_restrictions"] = restrictions
+
+        if india_allowed:
+            job["is_india_eligible"] = True
+            job["remote_category"] = "India Remote"
+            job["verification_status"] = "Source Eligibility Listed"
+
+        elif restrictions:
+            job["is_india_eligible"] = False
+            job["remote_category"] = "Country Restricted"
+
+        jobs.append(job)
+
+    return jobs
+
+# --------------------------------------------------
+# MAIN JOB SEARCH
+# --------------------------------------------------
+
+async def search_jobs():
+
+    timeout = httpx.Timeout(
+        30.0,
+        connect=10.0,
+    )
+
+    headers = {
+        "User-Agent": "FaceGuardAI-JobAgent/1.0"
+    }
+
+    async with httpx.AsyncClient(
+        timeout=timeout,
+        follow_redirects=True,
+        headers=headers,
+    ) as client:
+
+        source_functions = [
+            ("Remote OK", fetch_remote_ok(client)),
+            ("Arbeitnow", fetch_arbeitnow(client)),
+            ("We Work Remotely", fetch_weworkremotely(client)),
+            ("Himalayas", fetch_himalayas(client)),
+        ]
+
+        results = await asyncio.gather(
+            *(task for _, task in source_functions),
+            return_exceptions=True,
+        )
+
+    jobs = []
+    errors = []
+    source_counts = {}
+
+    for (source_name, _), result in zip(
+        source_functions,
+        results,
+    ):
+
+        if isinstance(result, Exception):
+
+            errors.append(
+                f"{source_name}: "
+                f"{type(result).__name__}: {result}"
+            )
+
+            source_counts[source_name] = 0
+
+        else:
+
+            source_counts[source_name] = len(result)
+            jobs.extend(result)
+
+    # --------------------------------------------------
+    # DEDUPLICATION
+    # --------------------------------------------------
+
+    unique_jobs = {}
+
+    for job in jobs:
+
+        url = job.get("url")
+
+        if not url:
+            continue
+
+        normalized_url = url.split("?")[0].rstrip("/").lower()
+
+        if normalized_url not in unique_jobs:
+            unique_jobs[normalized_url] = job
+
+    final_jobs = list(unique_jobs.values())
+
+    # --------------------------------------------------
+    # LOCATION SUMMARY
+    # --------------------------------------------------
+
+    location_summary = {
+        "India Remote": 0,
+        "Worldwide": 0,
+        "Country Restricted": 0,
+        "Needs Location Verification": 0,
+    }
+
+    for job in final_jobs:
+
+        category = job["remote_category"]
+
+        location_summary[category] = (
+            location_summary.get(category, 0) + 1
+        )
+
+    return {
+        "total_jobs": len(final_jobs),
+        "jobs": final_jobs,
+        "source_errors": errors,
+        "source_counts": source_counts,
+        "location_summary": location_summary,
+        "searched_at": datetime.now(timezone.utc).isoformat(),
+    }

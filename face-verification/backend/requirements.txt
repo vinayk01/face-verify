@@ -11,3 +11,8 @@ numpy
 opencv-python-headless
 onnxruntime
 insightface
+reportlab
+httpx
+APScheduler>=3.10,<4
+feedparser>=6.0
+beautifulsoup4>=4.12
